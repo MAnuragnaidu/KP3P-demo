@@ -1,0 +1,37 @@
+steps:
+  # Step 1: Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'asia-south1-docker.pkg.dev/kp3p-admin-prod/kp3p-repo/kp3p-admin:$COMMIT_SHA'
+      - '-t'
+      - 'asia-south1-docker.pkg.dev/kp3p-admin-prod/kp3p-repo/kp3p-admin:latest'
+      - '-f'
+      - 'admin/Dockerfile'
+      - './admin'
+
+  # Step 2: Push both tags
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'asia-south1-docker.pkg.dev/kp3p-admin-prod/kp3p-repo/kp3p-admin'
+
+  # Step 3: Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'gcloud'
+      - 'run'
+      - 'deploy'
+      - 'kp3p-admin'
+      - '--image=asia-south1-docker.pkg.dev/kp3p-admin-prod/kp3p-repo/kp3p-admin:$COMMIT_SHA'
+      - '--region=asia-south1'
+      - '--project=kp3p-admin-prod'
+      - '--quiet'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+images:
+  - 'asia-south1-docker.pkg.dev/kp3p-admin-prod/kp3p-repo/kp3p-admin'

@@ -1,4 +1,3 @@
-import { getDataProvider } from '@/lib/data-provider';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 type AuthIdentity = {
@@ -11,8 +10,6 @@ type AuthIdentity = {
 export async function upsertUserFromAuthIdentity(
   identity: AuthIdentity,
 ): Promise<number | null> {
-  if (getDataProvider() !== 'supabase') return null;
-
   const supabase = getSupabaseAdminClient();
   const { data: existing, error: existingError } = await supabase
     .from('User')
@@ -65,8 +62,6 @@ export async function upsertUserFromAuthIdentity(
 export async function findUserIdByAuthUserId(
   authUserId: string,
 ): Promise<number | null> {
-  if (getDataProvider() !== 'supabase') return null;
-
   const supabase = getSupabaseAdminClient();
   const { data, error } = await supabase
     .from('User')

@@ -1,6 +1,4 @@
-import { cookies } from 'next/headers';
 import { ADMIN_LOGIN_EMAIL } from '@/lib/auth-credentials';
-import { getDataProvider } from '@/lib/data-provider';
 import { getSupabaseUserFromCookies } from '@/lib/supabase/server-auth';
 
 export type AppRole = 'ADMIN' | 'PATIENT' | null;
@@ -18,19 +16,7 @@ function roleFromRaw(raw: string | null): AppRole {
   return upper === 'ADMIN' ? 'ADMIN' : 'PATIENT';
 }
 
-async function getCookieSession(): Promise<AppSession> {
-  const cookieStore = await cookies();
-  const userId = cookieStore.get('userId')?.value ?? null;
-  const role = roleFromRaw(cookieStore.get('userRole')?.value ?? null);
-  return {
-    isAuthenticated: Boolean(userId),
-    userId,
-    role,
-    email: null,
-  };
-}
-
-async function getSupabaseSession(): Promise<AppSession> {
+export async function getAppSession(): Promise<AppSession> {
   const user = await getSupabaseUserFromCookies();
 
   if (!user) {
@@ -53,10 +39,4 @@ async function getSupabaseSession(): Promise<AppSession> {
     role,
     email: user.email ?? null,
   };
-}
-
-export async function getAppSession(): Promise<AppSession> {
-  return getDataProvider() === 'supabase'
-    ? getSupabaseSession()
-    : getCookieSession();
 }

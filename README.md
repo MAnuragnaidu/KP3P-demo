@@ -1,20 +1,21 @@
 # KP3P Admin
 
-Next.js admin dashboard for patient records, assessments, **KP-3P care sheet generation** (Claude or Gemini), and optional Google Drive uploads. Uses Prisma and PostgreSQL.
+Next.js admin dashboard for patient records, assessments, **KP-3P care sheet generation** (Claude or Gemini), and optional Google Drive uploads. Uses **Supabase** (PostgreSQL, Auth, RLS) for data and authentication. Prisma is retained only for schema migrations (`prisma/schema.prisma`).
 
 Monorepo overview: [`../README.md`](../README.md).
 
 ## Prerequisites
 
 - Node.js (LTS) and npm
-- PostgreSQL (see [`prisma/schema.prisma`](prisma/schema.prisma))
+- Supabase project (PostgreSQL + Auth)
+- PostgreSQL connection strings for running migrations (see [`prisma/schema.prisma`](prisma/schema.prisma))
 
 ## Setup
 
 ```bash
 cd admin
 cp .env.example .env
-# Set POSTGRES_PRISMA_URL, POSTGRES_URL_NON_POOLING, and LLM keys (see below).
+# Set SUPABASE_*, POSTGRES_* (for migrations), and LLM keys (see below).
 
 npm ci
 npx prisma migrate deploy   # or `prisma migrate dev` locally
@@ -29,12 +30,11 @@ See [`.env.example`](.env.example). Required for normal operation:
 
 | Variable | Purpose |
 |----------|---------|
-| `POSTGRES_PRISMA_URL` | Pooled Postgres URL for the app |
-| `POSTGRES_URL_NON_POOLING` | Direct URL for `prisma migrate` |
-| `DATA_PROVIDER` | `prisma` (default) or `supabase` |
-| `SUPABASE_URL` | Supabase project URL (required when `DATA_PROVIDER=supabase`) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-side repository tasks) |
-| `SUPABASE_ANON_KEY` | Supabase anon key (auth/session + RLS-scoped queries) |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key (server-side repository tasks) |
+| `SUPABASE_ANON_KEY` | Anon key (auth/session + RLS-scoped queries) |
+| `POSTGRES_PRISMA_URL` | Pooled Postgres URL — for `prisma migrate` only |
+| `POSTGRES_URL_NON_POOLING` | Direct URL — for `prisma migrate` only |
 | `LLM_PROVIDER` | `gemini` (default) or `claude` |
 | `ANTHROPIC_API_KEY` | Required when `LLM_PROVIDER=claude` |
 | `GEMINI_API_KEY` | Required when `LLM_PROVIDER=gemini` |
@@ -60,7 +60,7 @@ After changing env vars, restart `npm run dev`.
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Dev server (`next dev --webpack`) |
-| `npm run build` | `prisma generate` + `next build` |
+| `npm run build` | `next build` |
 | `npm run start` | Production server |
 | `npm run lint` | ESLint |
 | `npm run test:llm` | Smoke test active LLM provider |
@@ -69,13 +69,70 @@ After changing env vars, restart `npm run dev`.
 
 Legacy/script-only: `test:openrouter`, `test:generate-care-sheet`, `seed:care-sheet-prompt`.
 
-## Supabase Auth + RLS migration
+## Supabase Auth + RLS
 
-When `DATA_PROVIDER=supabase`, app auth/session uses Supabase Auth identity and can enforce row-level access.
+The app uses Supabase Auth for login and Supabase JS for all runtime data access. Row-level security policies enforce admin vs owner access at the database level.
 
 1. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+2. Run `npx prisma migrate deploy` to create tables.
+3. Run `supabase/01_auth_identity_and_rls.sql` in Supabase SQL editor.
+4. Create the admin auth user (once per environment):
+
+```bash
+node scripts/create-admin-user.mjs admin@mygastro.ai "<your-password>"
+```
+
+## Deploy on Vercel
+
+### 1. Push code
+
+Commit and push to `main`. Vercel redeploys automatically if the project is linked to GitHub.
+
+Ensure **Root Directory** in Vercel project settings is `admin` (monorepo layout).
+
+### 2. Set environment variables
+
+In Vercel → Project → Settings → Environment Variables, set these for **Production**:
+
+| Variable | Value |
+|----------|-------|
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `SUPABASE_ANON_KEY` | From Supabase → Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | From Supabase → Settings → API (server-only) |
+| `LLM_PROVIDER` | `gemini` or `claude` |
+| `GEMINI_API_KEY` | Required when `LLM_PROVIDER=gemini` |
+| `ANTHROPIC_API_KEY` | Required when `LLM_PROVIDER=claude` |
+
+Optional: `CLAUDE_MODEL`, `GEMINI_MODEL`, `GDRIVE_*`.
+
+`POSTGRES_*` URLs are **not** required at runtime or build time (only for running migrations locally).
+
+After changing env vars, trigger a **Redeploy**.
+
+### 3. One-time Supabase setup (production DB)
+
+If not already done on the same Supabase project Vercel uses:
+
+1. Run `npx prisma migrate deploy` against that database (from `admin/` with production URLs).
 2. Run `supabase/01_auth_identity_and_rls.sql` in Supabase SQL editor.
-3. Ensure your admin user has role claim `ADMIN` in `user_metadata` or `app_metadata`.
+3. Create admin user: `node scripts/create-admin-user.mjs admin@mygastro.ai "<password>"`.
+
+### 4. Production smoke test
+
+After deploy succeeds:
+
+| Step | Expected |
+|------|----------|
+| Open `/` | Login page loads |
+| Login with `admin@mygastro.ai` | Redirects to `/admin` |
+| Patient list | Loads (may be empty) |
+| Create patient (`/admin/patient/new`) | Saves and redirects |
+| Open assessment → Disease Characteristics → Save | Saves without 401/500 |
+| Generate care sheet (if LLM key set) | Streams output |
+
+If login returns 401, confirm the admin user exists in Supabase Auth (Authentication → Users).
+
+If save returns 500 with `updatedAt` or RLS errors, confirm migrations and RLS SQL ran on production DB.
 
 ## Deploy on Google Cloud Run
 

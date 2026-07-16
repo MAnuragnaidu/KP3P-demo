@@ -113,6 +113,9 @@ export async function GET(): Promise<NextResponse> {
         preferredLanguage: strField(patient, 'preferredLanguage'),
         occupation: strField(patient, 'occupation'),
         specialConsiderations: strField(patient, 'specialConsiderations'),
+        assessmentComplete: patient.assessmentComplete === true,
+        assessmentCurrentStep: intField(patient, 'assessmentCurrentStep', 1),
+        userId: intField(patient, 'userId', 0) || null,
         createdAt,
       });
       migrated++;

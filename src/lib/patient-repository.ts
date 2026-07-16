@@ -1,11 +1,13 @@
-import { prisma } from '@/lib/prisma';
-import { getDataProvider } from '@/lib/data-provider';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import {
   getSupabaseAccessTokenFromCookies,
   getSupabaseRlsClientForServer,
 } from '@/lib/supabase/server-auth';
-import type { PatientWithUser } from '@/types/assessment-form';
+import type {
+  PatientInsertInput,
+  PatientUpdateInput,
+  PatientWithUser,
+} from '@/types/patient';
 
 export type AdminPatientRow = {
   id: number;
@@ -45,9 +47,6 @@ type SupabaseUserRow = {
   updatedAt: string;
 };
 
-type PrismaCreateData = Parameters<typeof prisma.patient.create>[0]['data'];
-type PrismaUpdateData = Parameters<typeof prisma.patient.update>[0]['data'];
-
 export type CreatedPatientRecord = {
   id: number;
   createdAt: string;
@@ -55,39 +54,24 @@ export type CreatedPatientRecord = {
 
 type CreatePatientOptions = {
   authUserId?: string | null;
-  legacyUserId?: number;
+  appUserId?: number;
 };
 
-function toSupabaseRowData(data: PrismaCreateData | PrismaUpdateData): Record<string, unknown> {
+function toSupabaseRowData(
+  data: PatientInsertInput | PatientUpdateInput,
+): Record<string, unknown> {
   return JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
 }
 
-async function getAdminPatientsViaPrisma(): Promise<AdminPatientRow[]> {
-  const patients = await prisma.patient.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: { user: true },
-  });
-
-  return patients.map((p) => ({
-    id: p.id,
-    createdAt: p.createdAt.toISOString(),
-    name: p.name,
-    mrn: p.mrn,
-    patientEmail: p.email,
-    submitterEmail: p.user?.email ?? null,
-    contactPhone: p.contactPhone,
-    primaryDiagnosis: p.primaryDiagnosis,
-    currentDiseaseActivity: p.currentDiseaseActivity,
-    currentAge: p.currentAge,
-    assessmentComplete: p.assessmentComplete === true,
-  }));
-}
-
-async function getAdminPatientsViaSupabase(): Promise<AdminPatientRow[]> {
+async function getSupabaseClientForRequest() {
   const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
+  return accessToken
     ? getSupabaseRlsClientForServer(accessToken)
     : getSupabaseAdminClient();
+}
+
+export async function getAdminPatients(): Promise<AdminPatientRow[]> {
+  const supabase = await getSupabaseClientForRequest();
 
   const { data: patients, error: patientsError } = await supabase
     .from('Patient')
@@ -137,36 +121,24 @@ async function getAdminPatientsViaSupabase(): Promise<AdminPatientRow[]> {
   }));
 }
 
-export async function getAdminPatients(): Promise<AdminPatientRow[]> {
-  return getDataProvider() === 'supabase'
-    ? getAdminPatientsViaSupabase()
-    : getAdminPatientsViaPrisma();
-}
-
-async function createPatientViaPrisma(
-  data: PrismaCreateData,
-): Promise<CreatedPatientRecord> {
-  const created = await prisma.patient.create({ data });
-  return {
-    id: created.id,
-    createdAt: created.createdAt.toISOString(),
-  };
-}
-
-async function createPatientViaSupabase(
-  data: PrismaCreateData,
+export async function createPatient(
+  data: PatientInsertInput,
   options?: CreatePatientOptions,
 ): Promise<CreatedPatientRecord> {
-  const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
-    ? getSupabaseRlsClientForServer(accessToken)
-    : getSupabaseAdminClient();
+  const supabase = await getSupabaseClientForRequest();
   const payload = toSupabaseRowData(data);
   if (options?.authUserId) payload.authUserId = options.authUserId;
-  if (Number.isFinite(options?.legacyUserId))
-    payload.userId = options?.legacyUserId;
+  const appUserId = options?.appUserId;
+  if (Number.isFinite(appUserId)) payload.userId = appUserId;
   const nowIso = new Date().toISOString();
-  if (!payload.createdAt) payload.createdAt = nowIso;
+  if (!payload.createdAt) {
+    payload.createdAt =
+      data.createdAt instanceof Date
+        ? data.createdAt.toISOString()
+        : typeof data.createdAt === 'string'
+          ? data.createdAt
+          : nowIso;
+  }
   if (!payload.updatedAt) payload.updatedAt = nowIso;
 
   const { data: created, error } = await supabase
@@ -188,34 +160,11 @@ async function createPatientViaSupabase(
   };
 }
 
-export async function createPatient(
-  data: PrismaCreateData,
-  options?: CreatePatientOptions,
-): Promise<CreatedPatientRecord> {
-  return getDataProvider() === 'supabase'
-    ? createPatientViaSupabase(data, options)
-    : createPatientViaPrisma(data);
-}
-
-async function updatePatientByIdViaPrisma(
+export async function updatePatientById(
   patientId: number,
-  data: PrismaUpdateData,
+  data: PatientUpdateInput,
 ): Promise<Record<string, unknown>> {
-  const updated = await prisma.patient.update({
-    where: { id: patientId },
-    data,
-  });
-  return updated as unknown as Record<string, unknown>;
-}
-
-async function updatePatientByIdViaSupabase(
-  patientId: number,
-  data: PrismaUpdateData,
-): Promise<Record<string, unknown>> {
-  const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
-    ? getSupabaseRlsClientForServer(accessToken)
-    : getSupabaseAdminClient();
+  const supabase = await getSupabaseClientForRequest();
   const payload = toSupabaseRowData(data);
   if (!payload.updatedAt) payload.updatedAt = new Date().toISOString();
 
@@ -233,55 +182,18 @@ async function updatePatientByIdViaSupabase(
   return (updated ?? {}) as Record<string, unknown>;
 }
 
-export async function updatePatientById(
-  patientId: number,
-  data: PrismaUpdateData,
-): Promise<Record<string, unknown>> {
-  return getDataProvider() === 'supabase'
-    ? updatePatientByIdViaSupabase(patientId, data)
-    : updatePatientByIdViaPrisma(patientId, data);
-}
-
-async function deletePatientByIdViaPrisma(patientId: number): Promise<void> {
-  await prisma.patient.delete({
-    where: { id: patientId },
-  });
-}
-
-async function deletePatientByIdViaSupabase(patientId: number): Promise<void> {
-  const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
-    ? getSupabaseRlsClientForServer(accessToken)
-    : getSupabaseAdminClient();
+export async function deletePatientById(patientId: number): Promise<void> {
+  const supabase = await getSupabaseClientForRequest();
   const { error } = await supabase.from('Patient').delete().eq('id', patientId);
   if (error) {
     throw new Error(`Supabase Patient delete failed: ${error.message}`);
   }
 }
 
-export async function deletePatientById(patientId: number): Promise<void> {
-  return getDataProvider() === 'supabase'
-    ? deletePatientByIdViaSupabase(patientId)
-    : deletePatientByIdViaPrisma(patientId);
-}
-
-async function findPatientByIdViaPrisma(
+export async function findPatientById(
   patientId: number,
 ): Promise<{ id: number } | null> {
-  const patient = await prisma.patient.findUnique({
-    where: { id: patientId },
-    select: { id: true },
-  });
-  return patient ? { id: patient.id } : null;
-}
-
-async function findPatientByIdViaSupabase(
-  patientId: number,
-): Promise<{ id: number } | null> {
-  const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
-    ? getSupabaseRlsClientForServer(accessToken)
-    : getSupabaseAdminClient();
+  const supabase = await getSupabaseClientForRequest();
   const { data, error } = await supabase
     .from('Patient')
     .select('id')
@@ -295,31 +207,10 @@ async function findPatientByIdViaSupabase(
   return data?.id ? { id: Number(data.id) } : null;
 }
 
-export async function findPatientById(
-  patientId: number,
-): Promise<{ id: number } | null> {
-  return getDataProvider() === 'supabase'
-    ? findPatientByIdViaSupabase(patientId)
-    : findPatientByIdViaPrisma(patientId);
-}
-
-async function getPatientWithUserByIdViaPrisma(
+export async function getPatientWithUserById(
   patientId: number,
 ): Promise<PatientWithUser | null> {
-  const patient = await prisma.patient.findUnique({
-    where: { id: patientId },
-    include: { user: true },
-  });
-  return patient;
-}
-
-async function getPatientWithUserByIdViaSupabase(
-  patientId: number,
-): Promise<PatientWithUser | null> {
-  const accessToken = await getSupabaseAccessTokenFromCookies();
-  const supabase = accessToken
-    ? getSupabaseRlsClientForServer(accessToken)
-    : getSupabaseAdminClient();
+  const supabase = await getSupabaseClientForRequest();
 
   const { data: patient, error: patientError } = await supabase
     .from('Patient')
@@ -351,12 +242,4 @@ async function getPatientWithUserByIdViaSupabase(
     ...patient,
     user,
   } as PatientWithUser;
-}
-
-export async function getPatientWithUserById(
-  patientId: number,
-): Promise<PatientWithUser | null> {
-  return getDataProvider() === 'supabase'
-    ? getPatientWithUserByIdViaSupabase(patientId)
-    : getPatientWithUserByIdViaPrisma(patientId);
 }

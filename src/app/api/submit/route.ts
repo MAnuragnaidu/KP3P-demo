@@ -1,10 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { prisma } from '@/lib/prisma';
 import { patientCreateDataFromBody } from '@/lib/patient-create-data';
 import { getErrorMessage } from '@/lib/get-error-message';
+import { createPatient } from '@/lib/patient-repository';
+import { getAppSession } from '@/lib/auth/session';
+import { getDataProvider } from '@/lib/data-provider';
+import { findUserIdByAuthUserId } from '@/lib/user-repository';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -12,28 +14,35 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
-    const cookieStore = await cookies();
-    const userIdCookie = cookieStore.get('userId');
-
-    if (!userIdCookie) {
+    const session = await getAppSession();
+    if (!session.isAuthenticated) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = parseInt(userIdCookie.value, 10);
+    const userId = parseInt(session.userId ?? '', 10);
     const raw: unknown = await req.json();
     if (!isRecord(raw)) {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const created = await prisma.patient.create({
-      data: patientCreateDataFromBody(raw),
+    const isSupabase = getDataProvider() === 'supabase';
+    const linkedUserId =
+      isSupabase && session.userId
+        ? await findUserIdByAuthUserId(session.userId)
+        : Number.isFinite(userId)
+          ? userId
+          : null;
+
+    const created = await createPatient(patientCreateDataFromBody(raw), {
+      authUserId: isSupabase ? session.userId : null,
+      legacyUserId: linkedUserId ?? undefined,
     });
 
     const snapshot = {
       ...raw,
       id: created.id,
-      userId: Number.isFinite(userId) ? userId : undefined,
-      createdAt: created.createdAt.toISOString(),
+      userId: linkedUserId ?? undefined,
+      createdAt: created.createdAt,
     };
     const filePath = path.join(process.cwd(), 'submissions.json');
     let submissions: unknown[] = [];

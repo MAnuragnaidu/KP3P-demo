@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { getDataProvider } from '@/lib/data-provider';
+import { clearSupabaseSessionCookies } from '@/lib/supabase/server-auth';
 
 export const runtime = 'nodejs';
 
@@ -23,6 +25,9 @@ function clearSessionCookies(cookieStore: Awaited<ReturnType<typeof cookies>>): 
 
 export async function POST(): Promise<NextResponse> {
   try {
+    if (getDataProvider() === 'supabase') {
+      await clearSupabaseSessionCookies();
+    }
     const cookieStore = await cookies();
     clearSessionCookies(cookieStore);
     return NextResponse.json({ success: true });

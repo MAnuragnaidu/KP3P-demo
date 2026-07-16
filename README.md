@@ -31,6 +31,10 @@ See [`.env.example`](.env.example). Required for normal operation:
 |----------|---------|
 | `POSTGRES_PRISMA_URL` | Pooled Postgres URL for the app |
 | `POSTGRES_URL_NON_POOLING` | Direct URL for `prisma migrate` |
+| `DATA_PROVIDER` | `prisma` (default) or `supabase` |
+| `SUPABASE_URL` | Supabase project URL (required when `DATA_PROVIDER=supabase`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-side repository tasks) |
+| `SUPABASE_ANON_KEY` | Supabase anon key (auth/session + RLS-scoped queries) |
 | `LLM_PROVIDER` | `gemini` (default) or `claude` |
 | `ANTHROPIC_API_KEY` | Required when `LLM_PROVIDER=claude` |
 | `GEMINI_API_KEY` | Required when `LLM_PROVIDER=gemini` |
@@ -64,6 +68,14 @@ After changing env vars, restart `npm run dev`.
 | `npm run count:llm-tokens` | Estimate prompt token size for a sample patient |
 
 Legacy/script-only: `test:openrouter`, `test:generate-care-sheet`, `seed:care-sheet-prompt`.
+
+## Supabase Auth + RLS migration
+
+When `DATA_PROVIDER=supabase`, app auth/session uses Supabase Auth identity and can enforce row-level access.
+
+1. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+2. Run `supabase/01_auth_identity_and_rls.sql` in Supabase SQL editor.
+3. Ensure your admin user has role claim `ADMIN` in `user_metadata` or `app_metadata`.
 
 ## Deploy on Google Cloud Run
 

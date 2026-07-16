@@ -1,11 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { ADMIN_LOGIN_EMAIL, VALID_LOGIN_PASSWORD } from '@/lib/auth-credentials';
+import { getDataProvider } from '@/lib/data-provider';
+import {
+  getSupabaseAuthClientForServer,
+  writeSupabaseSessionCookies,
+} from '@/lib/supabase/server-auth';
+import { upsertUserFromAuthIdentity } from '@/lib/user-repository';
 
 export const runtime = 'nodejs';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function setLegacySessionCookies(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  userId: string,
+  role: 'ADMIN' | 'PATIENT',
+): void {
+  cookieStore.set('userId', userId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7,
+    path: '/',
+  });
+
+  cookieStore.set('userRole', role, {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7,
+    path: '/',
+  });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -25,6 +51,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid username.' }, { status: 401 });
     }
 
+    if (getDataProvider() === 'supabase') {
+      const supabase = getSupabaseAuthClientForServer();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error || !data.user) {
+        return NextResponse.json(
+          { error: 'Incorrect password. Please try again.' },
+          { status: 401 },
+        );
+      }
+      const role =
+        (data.user.email ?? '').toLowerCase() === ADMIN_LOGIN_EMAIL
+          ? ('ADMIN' as const)
+          : ('PATIENT' as const);
+      const user = {
+        id: data.user.id,
+        email: data.user.email ?? email,
+        name:
+          (typeof data.user.user_metadata?.name === 'string'
+            ? data.user.user_metadata.name
+            : 'admin'),
+        role,
+      };
+      await upsertUserFromAuthIdentity({
+        authUserId: data.user.id,
+        email: user.email,
+        name: user.name,
+        role,
+      });
+      if (data.session) {
+        await writeSupabaseSessionCookies(data.session);
+      }
+      const cookieStore = await cookies();
+      setLegacySessionCookies(cookieStore, data.user.id, role);
+      return NextResponse.json({ user });
+    }
+
     if (password !== VALID_LOGIN_PASSWORD) {
       return NextResponse.json(
         { error: 'Incorrect password. Please try again.' },
@@ -40,19 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     };
 
     const cookieStore = await cookies();
-    cookieStore.set('userId', user.id.toString(), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 60 * 60 * 24 * 7,
-      path: '/',
-    });
-
-    cookieStore.set('userRole', user.role, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 60 * 60 * 24 * 7,
-      path: '/',
-    });
+    setLegacySessionCookies(cookieStore, user.id.toString(), user.role);
 
     return NextResponse.json({ user });
   } catch (error) {

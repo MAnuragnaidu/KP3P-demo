@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { patientCreateDataFromBody } from '@/lib/patient-create-data';
 import { getErrorMessage } from '@/lib/get-error-message';
+import { createPatient } from '@/lib/patient-repository';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -22,9 +22,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const newPatient = await prisma.patient.create({
-      data: patientCreateDataFromBody(raw),
-    });
+    const newPatient = await createPatient(patientCreateDataFromBody(raw));
 
     const headers = new Headers();
     headers.set('Access-Control-Allow-Origin', '*');

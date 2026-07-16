@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { patientCreateDataFromBody } from '@/lib/patient-create-data';
 import { getErrorMessage } from '@/lib/get-error-message';
 import { createPatient } from '@/lib/patient-repository';
+import { normalizePatientIntakePayload } from '@/lib/normalize-intake-payload';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -19,10 +20,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const raw: unknown = await req.json();
     if (!isRecord(raw)) {
-      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+      const headers = new Headers();
+      headers.set('Access-Control-Allow-Origin', '*');
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers });
     }
 
-    const newPatient = await createPatient(patientCreateDataFromBody(raw));
+    const newPatient = await createPatient(
+      patientCreateDataFromBody(normalizePatientIntakePayload(raw)),
+    );
 
     const headers = new Headers();
     headers.set('Access-Control-Allow-Origin', '*');

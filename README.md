@@ -221,3 +221,5 @@ docker run -p 8080:8080 \
 ## Local documentation
 
 Agent notes, prompt exports, and extended care-sheet notes live under **`../medical-lit/admin/`** (gitignored; not required to run the app).
+#   K P 3 P - d e m o  
+ 

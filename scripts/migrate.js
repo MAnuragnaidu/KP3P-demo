@@ -76,6 +76,9 @@ async function main() {
           currentIbdMedicationsRows: patient.currentIbdMedicationsRows || '[]',
           failedTreatments: patient.failedTreatments || '',
           responseToTreatment: patient.responseToTreatment || '',
+          surgeonSurgicalHistory: patient.surgeonSurgicalHistory || '',
+          radiologistRadiologyFindings: patient.radiologistRadiologyFindings || '',
+          dietitianDietaryFindings: patient.dietitianDietaryFindings || '',
           
           infectionScreening: patient.infectionScreening || '{"sets":[]}',
           

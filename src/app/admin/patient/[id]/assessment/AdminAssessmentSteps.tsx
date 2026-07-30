@@ -1191,3 +1191,21 @@ export const AdminStep9 = ({ data, updateData }: StepComponentProps) => (
     <InfectionScreeningForm data={data} updateData={updateData} />
   </div>
 );
+
+export const AdminStep10 = ({ data, updateData }: StepComponentProps) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    {textArea('surgeonSurgicalHistory', 'Surgical History', data, updateData, true)}
+  </div>
+);
+
+export const AdminStep11 = ({ data, updateData }: StepComponentProps) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    {textArea('radiologistRadiologyFindings', 'Radiology Findings', data, updateData, true)}
+  </div>
+);
+
+export const AdminStep12 = ({ data, updateData }: StepComponentProps) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    {textArea('dietitianDietaryFindings', 'Dietary Findings', data, updateData, true)}
+  </div>
+);

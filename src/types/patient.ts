@@ -56,6 +56,9 @@ export type PatientRecord = {
   currentIbdMedicationsRows: string;
   failedTreatments: string;
   responseToTreatment: string;
+  surgeonSurgicalHistory: string;
+  radiologistRadiologyFindings: string;
+  dietitianDietaryFindings: string;
   infectionScreening: string;
   influenza: string;
   covid19: string;

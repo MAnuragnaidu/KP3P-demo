@@ -72,6 +72,10 @@ currentIbdMedicationsRows String @default("[]")
 failedTreatments          String
 responseToTreatment     String
 
+surgeonSurgicalHistory       String @default("")
+radiologistRadiologyFindings String @default("")
+dietitianDietaryFindings     String @default("")
+
 infectionScreening String @default("{\"sets\":[]}")
 
 influenza        String

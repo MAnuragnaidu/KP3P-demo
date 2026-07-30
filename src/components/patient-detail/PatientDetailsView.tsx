@@ -401,12 +401,93 @@ export default function PatientDetailsView({ patient }: Props) {
               </div>
             </div>
 
-            {/* 07 Serology */}
+            {/* 07 Surgeon — Surgical History */}
+            <div className="pr-card">
+              <div className="pr-card-head">
+                <div className="pr-card-icon" style={{ background: '#fef3c7' }}>🩺</div>
+                <span className="pr-card-title">Surgeon — Surgical History</span>
+                <span className="pr-card-num">07</span>
+              </div>
+              <div className="pr-field-grid">
+                <div className="pr-field" style={{ gridColumn: '1 / -1' }}>
+                  <div className="pr-field-label">Surgical History</div>
+                  <div
+                    className={`pr-field-value${!patient.surgeonSurgicalHistory?.trim() ? ' empty' : ''}`}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                  >
+                    {patient.surgeonSurgicalHistory?.trim() || 'Not provided'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 08 Radiologist — Radiology Findings */}
+            <div className="pr-card">
+              <div className="pr-card-head">
+                <div className="pr-card-icon" style={{ background: '#e0f2fe' }}>📷</div>
+                <span className="pr-card-title">Radiologist — Radiology Findings</span>
+                <span className="pr-card-num">08</span>
+              </div>
+              <div className="pr-field-grid">
+                <div className="pr-field" style={{ gridColumn: '1 / -1' }}>
+                  <div className="pr-field-label">Radiology Findings</div>
+                  <div
+                    className={`pr-field-value${!patient.radiologistRadiologyFindings?.trim() ? ' empty' : ''}`}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                  >
+                    {patient.radiologistRadiologyFindings?.trim() || 'Not provided'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 09 Dietitian — Dietary Findings */}
+            <div className="pr-card">
+              <div className="pr-card-head">
+                <div className="pr-card-icon" style={{ background: '#ecfccb' }}>🥗</div>
+                <span className="pr-card-title">Dietitian — Dietary Findings</span>
+                <span className="pr-card-num">09</span>
+              </div>
+              <div className="pr-field-grid">
+                <div className="pr-field" style={{ gridColumn: '1 / -1' }}>
+                  <div className="pr-field-label">Dietary Findings</div>
+                  <div
+                    className={`pr-field-value${!patient.dietitianDietaryFindings?.trim() ? ' empty' : ''}`}
+                    style={{ whiteSpace: 'pre-wrap' }}
+                  >
+                    {patient.dietitianDietaryFindings?.trim() || 'Not provided'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 10 Vaccination */}
+            <div className="pr-card">
+              <div className="pr-card-head">
+                <div className="pr-card-icon" style={{ background: '#f0fdf4' }}>💉</div>
+                <span className="pr-card-title">Vaccination History</span>
+                <span className="pr-card-num">10</span>
+              </div>
+              <div className="pr-vaccine-grid">
+                {renderVaccineCard('Influenza', patient.influenza)}
+                {renderVaccineCard('COVID-19', patient.covid19)}
+                {renderVaccineCard('Pneumococcal', patient.pneumococcal)}
+                {renderVaccineCard('Hepatitis B', patient.hepatitisB)}
+                {renderVaccineCard('Hepatitis A', patient.hepatitisA)}
+                {renderVaccineCard('Hepatitis E', patient.hepatitisE)}
+                {renderVaccineCard('Zoster (Shingrix)', patient.zoster)}
+                {renderVaccineCard('MMR', patient.mmr)}
+                {renderVaccineCard('Varicella', patient.varicella)}
+                {renderVaccineCard('Tetanus (Tdap)', patient.tetanusTdap)}
+              </div>
+            </div>
+
+            {/* 11 Infection Screening & Serology */}
             <div className="pr-card">
               <div className="pr-card-head">
                 <div className="pr-card-icon" style={{ background: '#fff0f9' }}>🩸</div>
                 <span className="pr-card-title">Infection Screening & Serology</span>
-                <span className="pr-card-num">07</span>
+                <span className="pr-card-num">11</span>
               </div>
               <div className="pr-serology-grid">
                 {infectionScreeningSets.length === 0 ? (
@@ -459,33 +540,12 @@ export default function PatientDetailsView({ patient }: Props) {
               </div>
             </div>
 
-            {/* 08 Vaccination */}
-            <div className="pr-card">
-              <div className="pr-card-head">
-                <div className="pr-card-icon" style={{ background: '#f0fdf4' }}>💉</div>
-                <span className="pr-card-title">Vaccination History</span>
-                <span className="pr-card-num">08</span>
-              </div>
-              <div className="pr-vaccine-grid">
-                {renderVaccineCard('Influenza', patient.influenza)}
-                {renderVaccineCard('COVID-19', patient.covid19)}
-                {renderVaccineCard('Pneumococcal', patient.pneumococcal)}
-                {renderVaccineCard('Hepatitis B', patient.hepatitisB)}
-                {renderVaccineCard('Hepatitis A', patient.hepatitisA)}
-                {renderVaccineCard('Hepatitis E', patient.hepatitisE)}
-                {renderVaccineCard('Zoster (Shingrix)', patient.zoster)}
-                {renderVaccineCard('MMR', patient.mmr)}
-                {renderVaccineCard('Varicella', patient.varicella)}
-                {renderVaccineCard('Tetanus (Tdap)', patient.tetanusTdap)}
-              </div>
-            </div>
-
-            {/* 09 Comorbidities */}
+            {/* 12 Comorbidities */}
             <div className="pr-card">
               <div className="pr-card-head">
                 <div className="pr-card-icon" style={{ background: '#eef2ff' }}>📋</div>
                 <span className="pr-card-title">Comorbidities & Final Details</span>
-                <span className="pr-card-num">09</span>
+                <span className="pr-card-num">12</span>
               </div>
               <div className="pr-field-grid">
                 <div className="pr-field">

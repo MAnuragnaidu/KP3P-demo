@@ -6,7 +6,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   AdminStep1, AdminStep2, AdminStep4, AdminStep5,
-  AdminStep6, AdminStep7, AdminStep8, AdminStep9
+  AdminStep6, AdminStep7, AdminStep8, AdminStep9,
+  AdminStep10, AdminStep11, AdminStep12,
 } from './AdminAssessmentSteps';
 import type { PatientWithUser, AssessmentFormState, AssessmentUpdateFn } from '@/types/assessment-form';
 import { getErrorMessage } from '@/lib/get-error-message';
@@ -17,6 +18,7 @@ import {
 } from '@/lib/build-assessment-form-state';
 import {
   formatAssessmentFieldErrors,
+  isAssessmentStepFilled,
   validateAssessmentStepFields,
 } from '@/lib/assessment-step-validation';
 import {
@@ -34,6 +36,9 @@ const stepLabels = [
   "Investigations",
   "Radiology",
   "Treatment History",
+  "Surgeon",
+  "Radiologist",
+  "Dietitian",
   "Vaccination History",
   "Screening",
 ];
@@ -45,11 +50,14 @@ const stepHeadings = [
   "Laboratory & Investigations",
   "Radiology Investigations",
   "Treatment History",
+  "Surgeon — Surgical History",
+  "Radiologist — Radiology Findings",
+  "Dietitian — Dietary Findings",
   "Vaccination History",
   "Comorbidities & Infection Screening",
 ];
 
-const ASSESSMENT_TOTAL_STEPS = 8;
+const ASSESSMENT_TOTAL_STEPS = 11;
 
 /** Map saved step index from prior 7-step assessments (before Radiology step). */
 function mapLegacyAssessmentStep(step: number): number {
@@ -61,13 +69,27 @@ function mapLegacyAssessmentStep(step: number): number {
 function clampAssessmentStep(step: unknown): number {
   const n = typeof step === 'number' ? step : parseInt(String(step ?? ''), 10);
   if (!Number.isFinite(n)) return 1;
-  return mapLegacyAssessmentStep(Math.min(Math.max(n, 1), 9));
+  return mapLegacyAssessmentStep(Math.min(Math.max(n, 1), 12));
 }
 
 function completedStepsBefore(step: number): Set<number> {
   const completed = new Set<number>();
   for (let i = 1; i < step; i++) completed.add(i);
   return completed;
+}
+
+type StepIndicatorStatus = 'active' | 'completed' | 'incomplete' | 'pending';
+
+function getStepIndicatorStatus(
+  stepNum: number,
+  currentStep: number,
+  completedSteps: Set<number>,
+  formData: AssessmentFormState,
+): StepIndicatorStatus {
+  if (stepNum === currentStep) return 'active';
+  const hasBeenVisited = stepNum < currentStep || completedSteps.has(stepNum);
+  if (!hasBeenVisited) return 'pending';
+  return isAssessmentStepFilled(stepNum, formData) ? 'completed' : 'incomplete';
 }
 
 function initialAssessmentStep(patient: PatientWithUser): number {
@@ -173,11 +195,8 @@ export default function AssessmentWizard({ patient }: { patient: PatientWithUser
     return null;
   };
 
-  const isStepReachable = (stepNum: number) =>
-    stepNum === currentStep || completedSteps.has(stepNum) || stepNum < currentStep;
-
   const jumpToStep = (target: number) => {
-    if (target === currentStep || !isStepReachable(target)) return;
+    if (target === currentStep || isSavingStep || isSubmitting) return;
     setError('');
     setFieldErrors(new Set());
     setCurrentStep(target);
@@ -341,6 +360,14 @@ export default function AssessmentWizard({ patient }: { patient: PatientWithUser
           .aw-top-bar-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
         }
         .aw-top-bar-actions button { min-height: 44px; }
+        .aw-step-btn:not(:disabled):hover .aw-step-circle {
+          border-color: #2563eb;
+          color: #2563eb;
+          transform: scale(1.08);
+        }
+        .aw-step-btn:not(:disabled):hover .aw-step-label {
+          color: #2563eb;
+        }
       `}</style>
       <div style={{ fontFamily: "'Inter', sans-serif" }} className="flex flex-col min-h-screen w-full bg-white overflow-hidden">
 
@@ -415,19 +442,25 @@ export default function AssessmentWizard({ patient }: { patient: PatientWithUser
             <div style={{ position: 'absolute', top: 15, left: 30, right: 30, height: 2, background: '#e2e8f0', zIndex: 0 }} />
             {stepLabels.map((label, idx) => {
               const stepNum = idx + 1;
-              const isActive = stepNum === currentStep;
-              const isCompleted = completedSteps.has(stepNum) || stepNum < currentStep;
-              const isReachable = isStepReachable(stepNum);
-              const StepTag = isReachable ? 'button' : 'div';
+              const status = getStepIndicatorStatus(stepNum, currentStep, completedSteps, formData);
+              const isActive = status === 'active';
+              const isCompleted = status === 'completed';
+              const isIncomplete = status === 'incomplete';
+              const circleBg = isActive ? '#2563eb' : isCompleted ? '#0d9488' : isIncomplete ? '#dc2626' : '#ffffff';
+              const circleBorder = isActive || isCompleted || isIncomplete ? 'none' : '2px solid #e2e8f0';
+              const circleColor = isActive || isCompleted || isIncomplete ? '#ffffff' : '#94a3b8';
+              const labelColor = isActive ? '#2563eb' : isCompleted ? '#0d9488' : isIncomplete ? '#dc2626' : '#94a3b8';
+              const statusLabel = isCompleted ? ' (completed)' : isIncomplete ? ' (incomplete)' : '';
               return (
-                <StepTag
+                <button
                   key={idx}
-                  type={isReachable ? 'button' : undefined}
-                  onClick={isReachable ? () => jumpToStep(stepNum) : undefined}
-                  disabled={isReachable ? isActive || isSavingStep || isSubmitting : undefined}
+                  type="button"
+                  className="aw-step-btn"
+                  onClick={() => jumpToStep(stepNum)}
+                  disabled={isActive || isSavingStep || isSubmitting}
                   aria-current={isActive ? 'step' : undefined}
-                  aria-label={`Step ${stepNum}: ${label}${isCompleted ? ' (completed)' : ''}`}
-                  title={isReachable && !isActive ? `Go to ${label}` : undefined}
+                  aria-label={`Step ${stepNum}: ${label}${statusLabel}`}
+                  title={!isActive ? `Go to ${label}` : undefined}
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -438,34 +471,44 @@ export default function AssessmentWizard({ patient }: { patient: PatientWithUser
                     border: 'none',
                     background: 'transparent',
                     padding: 0,
-                    cursor: isReachable && !isActive ? 'pointer' : 'default',
-                    opacity: isReachable || isActive ? 1 : 0.85,
+                    cursor: isActive ? 'default' : 'pointer',
                   }}
                 >
-                  <div style={{
+                  <div
+                    className="aw-step-circle"
+                    style={{
                     width: 30, height: 30, borderRadius: '50%',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 11, fontWeight: 700,
-                    background: isActive ? '#2563eb' : isCompleted ? '#0d9488' : '#ffffff',
-                    border: isActive || isCompleted ? 'none' : '2px solid #e2e8f0',
-                    color: isActive || isCompleted ? '#ffffff' : '#94a3b8',
-                    boxShadow: isActive ? '0 4px 12px rgba(37,99,235,0.3)' : 'none',
+                    background: circleBg,
+                    border: circleBorder,
+                    color: circleColor,
+                    boxShadow: isActive
+                      ? '0 4px 12px rgba(37,99,235,0.3)'
+                      : isIncomplete
+                        ? '0 4px 12px rgba(220,38,38,0.25)'
+                        : 'none',
                     transition: 'all 0.2s',
                     fontFamily: "'Inter', sans-serif",
-                  }}>
-                    {isCompleted && !isActive
+                  }}
+                  >
+                    {isCompleted
                       ? <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
                       : stepNum}
                   </div>
-                  <span style={{
+                  <span
+                    className="aw-step-label"
+                    style={{
                     fontSize: 9, fontWeight: 700, textAlign: 'center',
                     textTransform: 'uppercase', letterSpacing: '0.06em', lineHeight: 1.3,
-                    color: isActive ? '#2563eb' : isCompleted ? '#0d9488' : '#94a3b8',
+                    color: labelColor,
                     fontFamily: "'Inter', sans-serif",
-                  }}>
+                    transition: 'color 0.2s',
+                  }}
+                  >
                     {label}
                   </span>
-                </StepTag>
+                </button>
               );
             })}
           </div>
@@ -507,8 +550,11 @@ export default function AssessmentWizard({ patient }: { patient: PatientWithUser
               {currentStep === 4 && <AdminStep6 data={formData} updateData={updateData} />}
               {currentStep === 5 && <AdminStep7 data={formData} updateData={updateData} />}
               {currentStep === 6 && <AdminStep8 data={formData} updateData={updateData} />}
-              {currentStep === 7 && <AdminStep2 data={formData} updateData={updateData} />}
-              {currentStep === 8 && <AdminStep9 data={formData} updateData={updateData} />}
+              {currentStep === 7 && <AdminStep10 data={formData} updateData={updateData} />}
+              {currentStep === 8 && <AdminStep11 data={formData} updateData={updateData} />}
+              {currentStep === 9 && <AdminStep12 data={formData} updateData={updateData} />}
+              {currentStep === 10 && <AdminStep2 data={formData} updateData={updateData} />}
+              {currentStep === 11 && <AdminStep9 data={formData} updateData={updateData} />}
             </div>
           </AssessmentFieldErrorsProvider>
 

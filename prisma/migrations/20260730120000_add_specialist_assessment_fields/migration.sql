@@ -1,0 +1,3 @@
+ALTER TABLE "Patient" ADD COLUMN IF NOT EXISTS "surgeonSurgicalHistory" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Patient" ADD COLUMN IF NOT EXISTS "radiologistRadiologyFindings" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Patient" ADD COLUMN IF NOT EXISTS "dietitianDietaryFindings" TEXT NOT NULL DEFAULT '';

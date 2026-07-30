@@ -170,6 +170,11 @@ export function patientCreateDataFromBody(body: Record<string, unknown>): Patien
     ),
     failedTreatments: typeof b.failedTreatments === 'string' ? b.failedTreatments : '',
     responseToTreatment: typeof b.responseToTreatment === 'string' ? b.responseToTreatment : '',
+    surgeonSurgicalHistory: typeof b.surgeonSurgicalHistory === 'string' ? b.surgeonSurgicalHistory : '',
+    radiologistRadiologyFindings:
+      typeof b.radiologistRadiologyFindings === 'string' ? b.radiologistRadiologyFindings : '',
+    dietitianDietaryFindings:
+      typeof b.dietitianDietaryFindings === 'string' ? b.dietitianDietaryFindings : '',
     infectionScreening: serializeInfectionScreening(
       normalizeInfectionScreening(
         parseInfectionScreening(b.infectionScreening, legacyFlatFromPatient(b)),
@@ -194,7 +199,7 @@ export function patientCreateDataFromBody(body: Record<string, unknown>): Patien
     assessmentComplete: b.assessmentComplete === true,
     assessmentCurrentStep: (() => {
       const n = parseInt(String(b.assessmentCurrentStep ?? ''), 10);
-      return Number.isFinite(n) && n >= 1 && n <= 8 ? n : 1;
+      return Number.isFinite(n) && n >= 1 && n <= 11 ? n : 1;
     })(),
   };
 }

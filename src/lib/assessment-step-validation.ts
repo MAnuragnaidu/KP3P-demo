@@ -1,6 +1,10 @@
 import { assessmentField } from '@/lib/build-assessment-form-state';
 import { parseIbdInvestigations } from '@/lib/ibd-investigations';
 import {
+  parseRadiologyInvestigations,
+  RADIOLOGY_INVESTIGATION_FIELDS,
+} from '@/lib/radiology-investigations';
+import {
   parseInfectionScreening,
   TB_SCREENING_SUBFIELDS,
   INFECTION_SCREENING_FIELDS,
@@ -59,6 +63,69 @@ function parseStringArray(raw: unknown): unknown[] {
     }
   }
   return [];
+}
+
+const VACCINATION_FIELD_KEYS = [
+  'influenza',
+  'covid19',
+  'pneumococcal',
+  'hepatitisB',
+  'hepatitisA',
+  'hepatitisE',
+  'zoster',
+  'mmr',
+  'varicella',
+  'tetanusTdap',
+] as const;
+
+type VaccineValue = { status: string; doses: { date?: string; dosage?: string }[] };
+
+function parseVaccineValue(val: unknown): VaccineValue {
+  if (val == null || val === '') return { status: '', doses: [] };
+  if (typeof val === 'object' && !Array.isArray(val)) {
+    const o = val as Record<string, unknown>;
+    const status = typeof o.status === 'string' ? o.status : '';
+    const doses = Array.isArray(o.doses)
+      ? o.doses.filter((x): x is { date?: string; dosage?: string } => x !== null && typeof x === 'object')
+      : [];
+    return { status, doses };
+  }
+  if (typeof val === 'string') {
+    try {
+      return parseVaccineValue(JSON.parse(val) as unknown);
+    } catch {
+      return { status: val, doses: [] };
+    }
+  }
+  return { status: '', doses: [] };
+}
+
+function hasRadiologyStepContent(data: AssessmentFormState): boolean {
+  const radiology = parseRadiologyInvestigations(data.radiologyInvestigations);
+  return radiology.sets.some(
+    (set) =>
+      set.assessmentDate.trim() !== '' ||
+      RADIOLOGY_INVESTIGATION_FIELDS.some((field) => String(set[field.id] ?? '').trim() !== ''),
+  );
+}
+
+function hasVaccinationStepContent(data: AssessmentFormState): boolean {
+  return VACCINATION_FIELD_KEYS.some((key) => {
+    const vaccine = parseVaccineValue(assessmentField(data, key));
+    return vaccine.status.trim() !== '';
+  });
+}
+
+/** Whether a step has meaningful data for the stepper (green vs red indicator). */
+export function isAssessmentStepFilled(
+  stepNum: number,
+  data: AssessmentFormState,
+): boolean {
+  if (stepNum === 5) return hasRadiologyStepContent(data);
+  if (stepNum === 10) return hasVaccinationStepContent(data);
+
+  const { errors } = validateAssessmentStepFields(stepNum, data);
+  return errors.length === 0;
 }
 
 function infectionScreeningFieldErrors(data: InfectionScreeningData): AssessmentFieldError[] {
@@ -233,7 +300,34 @@ export function validateAssessmentStepFields(
     }
   }
 
+  if (stepNum === 7) {
+    pushMissing(
+      errors,
+      'surgeonSurgicalHistory',
+      'Surgical History',
+      !isNonEmpty(assessmentField(data, 'surgeonSurgicalHistory')),
+    );
+  }
+
   if (stepNum === 8) {
+    pushMissing(
+      errors,
+      'radiologistRadiologyFindings',
+      'Radiology Findings',
+      !isNonEmpty(assessmentField(data, 'radiologistRadiologyFindings')),
+    );
+  }
+
+  if (stepNum === 9) {
+    pushMissing(
+      errors,
+      'dietitianDietaryFindings',
+      'Dietary Findings',
+      !isNonEmpty(assessmentField(data, 'dietitianDietaryFindings')),
+    );
+  }
+
+  if (stepNum === 11) {
     const screening = parseInfectionScreening((data as Record<string, unknown>).infectionScreening);
 
     for (const [index, set] of screening.sets.entries()) {
